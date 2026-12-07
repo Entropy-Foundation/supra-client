@@ -104,6 +104,8 @@ main()  {
       --port 30333 \
       --ws-port 9944 \
       --rpc-port 9933 \
+      --ws-external \
+      --rpc-external \
       --no-prometheus --no-telemetry \
       --rpc-methods Unsafe \
       --rpc-cors all \
