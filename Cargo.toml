@@ -8,3 +8,13 @@ members = [
 ]
 [profile.release]
 panic = 'unwind'
+
+[patch.crates-io]
+# bindgen 0.59.1 with a backport of the upstream 0.62.0 fix for anonymous
+# declarations parsed by modern libclang (fixes
+# https://github.com/Entropy-Foundation/supra-client/issues/35: `cargo
+# build` failed in the `librocksdb-sys` build script with
+# `"enum_(unnamed_at_...)" is not a valid Ident`). `librocksdb-sys 6.20.3`
+# requires bindgen `^0.59`, so the fix cannot come from a plain
+# `cargo update`. See `vendor/bindgen/PATCH.md` for the details.
+bindgen = { path = "vendor/bindgen" }

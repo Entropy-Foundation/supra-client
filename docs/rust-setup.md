@@ -71,11 +71,58 @@ curl https://sh.rustup.rs -sSf | sh
 source ~/.cargo/env
 ```
 
-Finally, configure the Rust toolchain:
+The toolchain is pinned by the `rust-toolchain` file in the repository root:
+**Rust 1.54.0**. `rustup` picks it up automatically inside the repository, so
+there is no need to change the default toolchain. Install it explicitly with:
 
 ```bash
-rustup default stable
-rustup update nightly
-rustup update stable
-rustup target add wasm32-unknown-unknown --toolchain nightly
+rustup toolchain install 1.54.0
 ```
+
+The runtime is compiled to WebAssembly, which needs a nightly toolchain.
+Use a nightly from the same era as this codebase — the latest nightly cannot
+build the 2021 runtime code:
+
+```bash
+rustup toolchain install nightly-2021-09-01
+rustup target add wasm32-unknown-unknown --toolchain nightly-2021-09-01
+```
+
+`substrate-wasm-builder` picks that toolchain up automatically; to be
+explicit, export it when building:
+
+```bash
+WASM_BUILD_TOOLCHAIN=nightly-2021-09-01 cargo build --release
+```
+
+> Do **not** replace the pinned toolchain with a newer stable release just to
+> build: `cargo build` failed on both Rust 1.54.0 and Rust 1.85.1 with the
+> same `librocksdb-sys` error (issue #35), because the failure comes from
+> `bindgen` 0.59.1 combined with a modern `libclang`, not from the Rust
+> version. That failure is fixed by the vendored, patched `bindgen` (see
+> `vendor/bindgen/PATCH.md`); keep the pinned 1.54.0 toolchain.
+
+System libraries needed for the build (Ubuntu/Debian):
+
+```bash
+sudo apt update
+sudo apt install -y cmake pkg-config libssl-dev git build-essential clang libclang-dev curl
+```
+
+`clang` / `libclang-dev` are required: `librocksdb-sys` generates its FFI
+bindings with `bindgen` at build time.
+
+On a host with GCC 13 or newer, the bundled RocksDB 6.20 C++ sources need one
+extra flag (older `libstdc++` provided `<cstdint>` transitively; GCC 13 does
+not):
+
+```bash
+CXXFLAGS="-include cstdint" cargo build --release
+```
+
+Do not set `CFLAGS` as well: it breaks the `ring` crate, whose build script
+assembles `.S` files with the C compiler driver.
+
+The Docker build (`Dockerfile`) uses `rust:1.54.0-slim-buster` and installs a
+pinned `cargo-chef 0.1.36 --locked`; see the `Dockerfile` comments for why
+that exact version is required (issue #36).
