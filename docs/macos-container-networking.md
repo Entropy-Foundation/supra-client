@@ -120,3 +120,10 @@ Security note: `--rpc-external` together with the already-documented
 published ports. That was already the documented posture of this setup; this
 change only makes the documented port mappings work. Do not publish these
 ports on an untrusted network.
+
+Note on file modes: depending on how this branch is checked out, the entry
+scripts (`docker.script.sh`, `scripts/create-bootnode.sh`) may lose their
+executable bit, which would break `ENTRYPOINT ["./start"]`. The Dockerfile
+now runs `chmod +x` on them at build time, so the image is unaffected. If
+you run the scripts directly from a checkout, run
+`chmod +x docker.script.sh scripts/create-bootnode.sh` first.
