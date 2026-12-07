@@ -21,6 +21,62 @@ without launching it:
 cargo build --release
 ```
 
+#### Verified build (issues #35 and #36)
+
+The toolchain is pinned by the `rust-toolchain` file: **Rust 1.54.0** (stable for
+the node, plus a `nightly-2021-09-01` toolchain with the
+`wasm32-unknown-unknown` target for the runtime Wasm build — see
+[docs/rust-setup.md](./docs/rust-setup.md)).
+
+Two build failures were fixed:
+
+- **Native `cargo build` failed in `librocksdb-sys` (#35).** On a system with
+  a modern `libclang`, `bindgen` 0.59.1 panicked with
+  `"enum_(unnamed_at_...)" is not a valid Ident` while generating the RocksDB
+  bindings. `librocksdb-sys 6.20.3` requires `bindgen ^0.59`, so the fix is a
+  vendored `bindgen` 0.59.1 with a backport of the upstream 0.62.0 fix (see
+  `vendor/bindgen/PATCH.md` and the `[patch.crates-io]` section in the
+  workspace `Cargo.toml`). With the patch, the bindings generate correctly
+  with modern `libclang`.
+- **The `Dockerfile` build failed installing `cargo-chef` (#36).** The
+  unpinned `cargo install cargo-chef` resolved to 0.1.71, which needs
+  `clap ^4` and cannot even resolve under Rust 1.54. The `Dockerfile` now
+  installs `cargo-chef 0.1.36 --locked`, the newest `cargo-chef` that
+  installs under Rust 1.54 (0.1.54+ needs `clap` 4; 0.1.37–0.1.53 resolve
+  to `clap` 3.2.x, which is edition 2021 and needs Rust >= 1.56).
+
+System prerequisites (Ubuntu/Debian):
+
+```sh
+sudo apt install -y cmake pkg-config libssl-dev git build-essential clang libclang-dev curl
+```
+
+On a host with GCC 13+, the bundled RocksDB 6.20 C++ sources also need:
+
+```sh
+CXXFLAGS="-include cstdint" cargo build --release
+```
+
+(older GCC/libstdc++ provided the `<cstdint>` include transitively; GCC 13
+does not, and `compaction_iteration_stats.h` fails with
+`'uint64_t' does not name a type`. Do not set `CFLAGS` as well: it breaks
+the `ring` crate, whose build script assembles `.S` files with the C
+compiler driver.)
+
+To build the Docker image:
+
+```sh
+docker build -t supra-client .
+```
+
+Note: the `Dockerfile` stages still run `rustup update nightly` to fetch the
+latest nightly toolchain for the runtime Wasm build; that step was not
+changed by this fix, and the Docker image itself could not be built here
+(no Docker daemon in this environment). For a native build, the verified
+nightly is `nightly-2021-09-01` (see `docs/rust-setup.md`); if the Docker
+Wasm step fails with a newer nightly, pin that version in the `Dockerfile`
+too.
+
 ### Launch
 
 To launch alone when workspace has been built, run:
