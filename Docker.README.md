@@ -2,10 +2,35 @@
 
 The Image exposes 3 ports `30333` `9933` `9944` which would need to be mapped to host ports appropriately.
 
+> **macOS (Docker Desktop / Podman): do NOT use `--network host`.**
+> On macOS containers run inside a Linux VM, so `--network host` attaches the
+> container to the VM's network, not to your Mac, and `-p` port mappings are
+> ignored when it is used. The result is that the node's RPC (9933), WS (9944)
+> and p2p (30333) ports are not reachable from the host as documented, and any
+> address taken from the Mac host (for example a `--bootnodes` multiaddr using
+> the Mac's IP) does not exist inside the container — the OS reports it as
+> `No such device or address (os error 6)`.
+> On macOS run without `--network host` and publish the ports explicitly
+> (see below). This works because the container entrypoint binds RPC/WS on
+> all interfaces (`--rpc-external --ws-external`). On Apple Silicon, prefer a
+> native `linux/arm64` image when available instead of running the x86_64
+> image under emulation (`--platform linux/amd64`), which is known to break
+> container networking. See
+> [docs/macos-container-networking.md](./docs/macos-container-networking.md)
+> for diagnosis steps (issue #37).
+
 ## Start bootnode
+
+On Linux:
 
 ```bash
 docker run --network host -it -v /home/$USER/data:/app/data -p 30333:30333 -p 9944:9944 -p 9933:9933 supraoracles/dhtimg1 --start-bootnode
+```
+
+On macOS (Docker Desktop / Podman) — no `--network host`, publish the ports:
+
+```bash
+docker run -it -v /home/$USER/data:/app/data -p 30333:30333 -p 9944:9944 -p 9933:9933 supraoracles/dhtimg1 --start-bootnode
 ```
 
 ### Important Files generated
@@ -31,11 +56,28 @@ docker run --network host -it -v /home/$USER/data:/app/data -p 30333:30333 -p 99
 
 ## Add another authority node to the network
 
+On Linux:
+
 ```bash
 docker run --network host -it -v /home/$USER/data:/app/data -p 30333:30333 -p 9944:9944 -p 9933:9933 supraoracles/dhtimg1 \
        --bootnode /ip4/158.177.11.94/tcp/30333/p2p/<peer-id> \
        --chain-spec /app/data/rawChainSpec.json
 ```
+
+On macOS (Docker Desktop / Podman) — no `--network host`, publish the ports:
+
+```bash
+docker run -it -v /home/$USER/data:/app/data -p 30333:30333 -p 9944:9944 -p 9933:9933 supraoracles/dhtimg1 \
+       --bootnode /ip4/158.177.11.94/tcp/30333/p2p/<peer-id> \
+       --chain-spec /app/data/rawChainSpec.json
+```
+
+  - The `--bootnodes` multiaddr must use an IP that is reachable **from inside
+    the container**. Do not put the Mac host's IP there: that address does not
+    exist on any interface inside the container, so connecting to it fails
+    with `No such device or address (os error 6)`. Use the bootnode's
+    published/container address instead (see
+    [docs/macos-container-networking.md](./docs/macos-container-networking.md)).
 
   - Copy Peerid from Bootnode's `bootnode_decoded.key` file and replace it in the above command in place of `<peer-id>`
 

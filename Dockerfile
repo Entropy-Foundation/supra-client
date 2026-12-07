@@ -55,6 +55,9 @@ COPY --from=builder /usr/local/bin/sub* /usr/local/bin/
 WORKDIR /app
 COPY --from=planner /app/scripts/create-bootnode.sh scripts/
 COPY --from=builder /app/docker.script.sh start
-RUN apt-get update && apt-get install -y curl procps
+# Entry scripts must be executable: a checkout that loses the exec bit
+# (e.g. an API snapshot upload) would otherwise break ENTRYPOINT ["./start"].
+RUN chmod +x ./start scripts/create-bootnode.sh
+RUN apt-get update && apt-get install -y curl procps iproute2 iputils-ping dnsutils
 EXPOSE 30333 9933 9944
 ENTRYPOINT ["./start"]

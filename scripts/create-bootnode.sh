@@ -5,7 +5,7 @@
 NODE1_RPC_PORT=9933
 NODE2_RPC_PORT=9934
 NODE1_WS_PORT=9944
-NODE_COMMON_PARAMS="--no-prometheus --no-telemetry --rpc-methods Unsafe --rpc-cors all"
+NODE_COMMON_PARAMS="--no-prometheus --no-telemetry --rpc-methods Unsafe --rpc-cors all --rpc-external --ws-external"
 
 # Output files
 NODE1_KEY_FILE="bootnode.key"
